@@ -34,7 +34,7 @@ object StartDestination : AppDestination{
 @Serializable
 object ProfileDestination : AppDestination {
     override val icon: ImageVector get() = Icons.Default.Person
-    override val name: String get() = "Profil"
+    override val name: String get() = "Profile"
 }
 
 @Serializable

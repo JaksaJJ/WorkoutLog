@@ -1,6 +1,7 @@
 package com.example.workoutlog
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -20,7 +21,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +55,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -149,7 +155,7 @@ fun WorkoutLogApp(){
         floatingActionButton = {
             if(currentBackStackEntry?.destination?.hasRoute(WorkoutsDestination::class) == true){
                 FloatingActionButton(onClick = { navController.navigate(AddWorkoutDestination) }) {
-                    Icon(Icons.Default.Add, contentDescription = "Dodaj trening")
+                    Icon(Icons.Default.Add, contentDescription = "Add workout")
                 }
             }
         }
@@ -216,7 +222,7 @@ fun StartWorkoutScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Naziv treninga") },
+                label = { Text("Workout name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -249,8 +255,20 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
 
     val context = LocalContext.current
 
+    // Timer settings are remembered between app launches
+    val prefs = remember { context.getSharedPreferences("workout_prefs", Context.MODE_PRIVATE) }
+    var timerEnabled by remember { mutableStateOf(prefs.getBoolean("rest_timer_enabled", true)) }
+    var restSecondsText by remember {
+        mutableStateOf(prefs.getInt("rest_timer_seconds", RestTimerService.DEFAULT_REST_SECONDS).toString())
+    }
+
     val startTimer = {
-        context.startService(Intent(context, RestTimerService::class.java))
+        // shortService notifications are limited to ~3 minutes, so cap at 180 s
+        val seconds = (restSecondsText.toIntOrNull() ?: RestTimerService.DEFAULT_REST_SECONDS).coerceIn(1, 180)
+        context.startService(
+            Intent(context, RestTimerService::class.java)
+                .putExtra(RestTimerService.EXTRA_SECONDS, seconds)
+        )
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -258,13 +276,15 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
     ) { granted -> if (granted) startTimer() }
 
     val onSetAdded = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            startTimer()
+        if (timerEnabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                startTimer()
+            }
         }
     }
 
@@ -306,7 +326,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it; selectedId = null },
-                label = { Text("Pretraži vežbu") },
+                label = { Text("Search exercise") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
@@ -314,7 +334,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
             IconButton(onClick = { showAddDialog = true }) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = "Dodaj novu vežbu",
+                    contentDescription = "Add new exercise",
                     tint = MaterialTheme.colorScheme.secondary
                 )
             }
@@ -323,7 +343,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
         if (selected != null) {
             if (lastSession.isEmpty()) {
                 Text(
-                    "Nema serija ove vežbe u poslednjih 7 dana",
+                    "No sets of this exercise in the last 7 days",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)
                 )
@@ -332,7 +352,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
                 Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            "Prošli put (${if (daysAgo == 0L) "ranije danas" else "pre $daysAgo d"})",
+                            "Last time (${if (daysAgo == 0L) "earlier today" else "$daysAgo d ago"})",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -345,7 +365,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
                         val (label, color) = when {
                             it > 0 -> "▲ +$it kg" to MaterialTheme.colorScheme.secondary
                             it < 0 -> "▼ $it kg" to MaterialTheme.colorScheme.onSurfaceVariant
-                            else -> "= isto" to MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> "= same" to MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Text(label, color = color, fontWeight = FontWeight.Bold)
                     }
@@ -368,7 +388,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
 
         if (query.isNotBlank() && selected == null && suggestions.isEmpty()) {
             Text(
-                "Nema rezultata. Dodaj \"${query.trim()}\" pomoću +",
+                "No results. Add \"${query.trim()}\" with +",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -396,7 +416,7 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
             OutlinedTextField(
                 value = reps,
                 onValueChange = { reps = it },
-                label = { Text("Ponavljanja") },
+                label = { Text("Reps") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
@@ -404,10 +424,50 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
             OutlinedTextField(
                 value = weight,
                 onValueChange = { weight = it },
-                label = { Text("Težina (kg)") },
+                label = { Text("Weight (kg)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Switch(
+                checked = timerEnabled,
+                onCheckedChange = { enabled ->
+                    timerEnabled = enabled
+                    prefs.edit().putBoolean("rest_timer_enabled", enabled).apply()
+                    // turning the timer off also cancels one that is already running
+                    if (!enabled) context.stopService(Intent(context, RestTimerService::class.java))
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                    checkedTrackColor = MaterialTheme.colorScheme.secondary
+                )
+            )
+            Text(
+                "Rest timer",
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            OutlinedTextField(
+                value = restSecondsText,
+                onValueChange = { input ->
+                    val digits = input.filter { it.isDigit() }.take(3)
+                    restSecondsText = digits
+                    digits.toIntOrNull()?.let {
+                        prefs.edit().putInt("rest_timer_seconds", it.coerceIn(1, 180)).apply()
+                    }
+                },
+                enabled = timerEnabled,
+                label = { Text("Seconds") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(120.dp)
             )
         }
 
@@ -430,13 +490,15 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
             modifier = Modifier.fillMaxWidth()
         ) { Text("Add set") }
 
+        Spacer(Modifier.height(16.dp))
+
         SetsList(sets, exercises, modifier = Modifier.weight(1f))
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { showDiscardDialog = true },
                 modifier = Modifier.weight(1f)
-            ) { Text("Odbaci") }
+            ) { Text("Discard") }
 
             Button(
                 onClick = {
@@ -455,8 +517,8 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
         if (showDiscardDialog) {
             AlertDialog(
                 onDismissRequest = { showDiscardDialog = false },
-                title = { Text("Odbaciti trening?") },
-                text = { Text("Trening i sve unete serije biće obrisani.") },
+                title = { Text("Discard workout?") },
+                text = { Text("The workout and all logged sets will be deleted.") },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -466,13 +528,13 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
                             onDiscarded()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                    ) { Text("Odbaci") }
+                    ) { Text("Discard") }
                 },
                 dismissButton = {
                     TextButton(
                         onClick = { showDiscardDialog = false },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
-                    ) { Text("Nastavi trening") }
+                    ) { Text("Continue workout") }
                 }
             )
         }
@@ -527,10 +589,10 @@ fun WorkoutScreen(
                     Modifier.padding(24.dp)
                 ) {
                     Text(item.workout.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("${item.sets.size} serija", color = MaterialTheme.colorScheme.secondary)
+                    Text("${item.sets.size} ${if (item.sets.size == 1) "set" else "sets"}", color = MaterialTheme.colorScheme.secondary)
                     Text(formatDate(item.workout.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     IconButton(onClick = { workoutToDelete = item.workout }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Obriši trening")
+                        Icon(Icons.Default.Delete, contentDescription = "Delete workout")
                     }
                 }
 
@@ -541,16 +603,16 @@ fun WorkoutScreen(
     workoutToDelete?.let { workout ->
         AlertDialog(
             onDismissRequest = { workoutToDelete = null },
-            title = { Text("Obrisati trening?") },
-            text = { Text("Trening \"${workout.name}\" i sve njegove serije biće obrisani.") },
+            title = { Text("Delete workout?") },
+            text = { Text("Workout \"${workout.name}\" and all its sets will be deleted.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteWorkout(workout)
                     workoutToDelete = null
-                }) { Text("Obriši") }
+                }) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { workoutToDelete = null }) { Text("Otkaži") }
+                TextButton(onClick = { workoutToDelete = null }) { Text("Cancel") }
             }
         )
     }
@@ -586,7 +648,7 @@ fun WorkoutDetailScreen(
                 ) {
                     Icon(
                         Icons.Default.ArrowBack,
-                        contentDescription = "Nazad",
+                        contentDescription = "Back",
                         tint = MaterialTheme.colorScheme.secondary
                     )
                 }
@@ -613,13 +675,13 @@ fun WorkoutDetailScreen(
             Modifier.fillMaxWidth().padding(vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StatCard("Serije", sets.size.toString(), Modifier.weight(1f))
-            StatCard("Vežbe", exerciseCount.toString(), Modifier.weight(1f))
-            StatCard("Volumen", "$totalVolume kg", Modifier.weight(1f))
+            StatCard("Sets", sets.size.toString(), Modifier.weight(1f))
+            StatCard("Exercises", exerciseCount.toString(), Modifier.weight(1f))
+            StatCard("Volume", "$totalVolume kg", Modifier.weight(1f))
         }
 
         if (sets.isEmpty()) {
-            Text("Nema serija u ovom treningu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No sets in this workout.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             SetsList(sets, exercises, Modifier.weight(1f))
         }
@@ -647,7 +709,7 @@ fun AddWorkout(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Naziv treninga") },
+            label = { Text("Workout name") },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
@@ -663,7 +725,7 @@ fun AddWorkout(
             },
             enabled = name.isNotBlank()
         ) {
-            Text("Sačuvaj")
+            Text("Save")
         }
     }
 }
@@ -681,15 +743,15 @@ fun AddExerciseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova vežba") },
+        title = { Text("New exercise") },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Naziv vežbe") },
+                label = { Text("Exercise name") },
                 singleLine = true,
                 isError = duplicate,
-                supportingText = { if (duplicate) Text("Vežba već postoji") },
+                supportingText = { if (duplicate) Text("Exercise already exists") },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.secondary,
                     focusedLabelColor = MaterialTheme.colorScheme.secondary,
@@ -702,9 +764,9 @@ fun AddExerciseDialog(
                 onClick = { onConfirm(trimmed) },
                 enabled = trimmed.isNotEmpty() && !duplicate,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
-            ) { Text("Dodaj") }
+            ) { Text("Add") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Otkaži") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -746,7 +808,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Profil", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Profile", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         }
 
         item {
@@ -756,7 +818,7 @@ fun ProfileScreen(
                         OutlinedTextField(
                             value = height,
                             onValueChange = { height = it },
-                            label = { Text("Visina (cm)") },
+                            label = { Text("Height (cm)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
@@ -764,7 +826,7 @@ fun ProfileScreen(
                         OutlinedTextField(
                             value = weight,
                             onValueChange = { weight = it },
-                            label = { Text("Težina (kg)") },
+                            label = { Text("Weight (kg)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
@@ -773,13 +835,13 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = age,
                         onValueChange = { age = it },
-                        label = { Text("Godine") },
+                        label = { Text("Age") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Muški", "Ženski", "Drugo").forEach { option ->
+                        listOf("Male", "Female", "Other").forEach { option ->
                             FilterChip(
                                 selected = sex == option,
                                 onClick = { sex = option },
@@ -799,7 +861,7 @@ fun ProfileScreen(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Sačuvaj") }
+                    ) { Text("Save") }
                 }
             }
         }
@@ -810,16 +872,16 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Omiljene vežbe", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Favorite exercises", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 IconButton(onClick = { showAddFavorite = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Dodaj omiljenu vežbu", tint = MaterialTheme.colorScheme.secondary)
+                    Icon(Icons.Default.Add, contentDescription = "Add favorite exercise", tint = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
 
         if (favorites.isEmpty()) {
             item {
-                Text("Još nema omiljenih vežbi. Dodaj ih pomoću +.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No favorite exercises yet. Add some with +.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -833,12 +895,12 @@ fun ProfileScreen(
                     Column(Modifier.weight(1f)) {
                         Text(fav.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            fav.maxWeight?.let { "Rekord: $it kg" } ?: "Još nema serija",
+                            fav.maxWeight?.let { "Record: $it kg" } ?: "No sets yet",
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                     IconButton(onClick = { viewModel.setFavorite(fav.exerciseId, false) }) {
-                        Icon(Icons.Default.Star, contentDescription = "Ukloni iz omiljenih", tint = MaterialTheme.colorScheme.secondary)
+                        Icon(Icons.Default.Star, contentDescription = "Remove from favorites", tint = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -870,13 +932,13 @@ fun AddFavoriteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Dodaj omiljenu vežbu") },
+        title = { Text("Add favorite exercise") },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Pretraži") },
+                    label = { Text("Search") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -903,7 +965,7 @@ fun AddFavoriteDialog(
             TextButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(contentColor = accent)
-            ) { Text("Zatvori") }
+            ) { Text("Close") }
         }
     )
 }

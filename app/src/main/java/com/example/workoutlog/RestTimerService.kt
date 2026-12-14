@@ -20,19 +20,21 @@ class RestTimerService : LifecycleService() {
         const val CHANNEL_DONE = "rest-done-channel"
         const val NOTIFICATION_ID_TIMER = 15
         const val NOTIFICATION_ID_DONE = 16
-        const val REST_SECONDS = 5
+        const val EXTRA_SECONDS = "extra_seconds"
+        const val DEFAULT_REST_SECONDS = 120
     }
 
     private var timerJob: Job? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        val seconds = intent?.getIntExtra(EXTRA_SECONDS, DEFAULT_REST_SECONDS) ?: DEFAULT_REST_SECONDS
         createNotificationChannels()
-        startForeground(NOTIFICATION_ID_TIMER, timerNotification(REST_SECONDS))
+        startForeground(NOTIFICATION_ID_TIMER, timerNotification(seconds))
 
         timerJob?.cancel()
         timerJob = lifecycle.coroutineScope.launch {
-            for (remaining in REST_SECONDS downTo 1) {
+            for (remaining in seconds downTo 1) {
                 updateTimerNotification(remaining)
                 delay(1000)
             }
@@ -61,8 +63,8 @@ class RestTimerService : LifecycleService() {
         val time = "${remaining / 60}:${"%02d".format(remaining % 60)}"
         return NotificationCompat.Builder(this, CHANNEL_TIMER).apply {
             setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            setContentTitle("Pauza")
-            setContentText("Preostalo: $time")
+            setContentTitle("Rest")
+            setContentText("Remaining: $time")
             setOnlyAlertOnce(true)
             setOngoing(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -81,8 +83,8 @@ class RestTimerService : LifecycleService() {
     private fun showDoneNotification() {
         val notification = NotificationCompat.Builder(this, CHANNEL_DONE)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Pauza gotova")
-            .setContentText("Vreme je za sledeću seriju")
+            .setContentTitle("Rest over")
+            .setContentText("Time for your next set")
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_DONE, notification)
