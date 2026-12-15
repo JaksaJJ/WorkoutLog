@@ -40,11 +40,17 @@ Grab the latest APK from the [Releases](../../releases/latest) page and install 
 
 ```
 app/src/main/java/com/example/workoutlog/
-├── Database/            Room entities, DAO and AppDatabase (+ migration 1 -> 2)
-├── ui/theme/            Colors, typography, dark theme
-├── Destinations.kt      Navigation destinations
-├── MainActivity.kt      Scaffold, NavHost and screens
-├── RestTimerService.kt  Rest timer foreground service
+├── Database/              Room entities, DAO and AppDatabase (+ migration 1 -> 2)
+├── ui/
+│   ├── navigation/        WorkoutLogApp: Scaffold, bottom bar and NavHost
+│   ├── workouts/          Workout list, workout detail, add workout
+│   ├── active/            Live workout screen, exercise search, add-exercise dialog
+│   ├── profile/           Profile and favorite exercises
+│   ├── components/        Shared composables and helpers
+│   └── theme/             Colors, typography, dark theme
+├── Destinations.kt        Navigation destinations
+├── MainActivity.kt        Entry point
+├── RestTimerService.kt    Rest timer foreground service
 ├── WorkoutApplication.kt
 ├── WorkoutRepository.kt
 └── WorkoutViewModel.kt
