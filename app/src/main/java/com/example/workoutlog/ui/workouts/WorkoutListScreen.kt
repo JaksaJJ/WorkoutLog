@@ -1,5 +1,9 @@
 package com.example.workoutlog.ui.workouts
 
+import com.example.workoutlog.WorkoutsDestination
+import com.example.workoutlog.StartDestination
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +41,8 @@ fun WorkoutScreen(
 ){
     val workouts by viewModel.allWorkoutsWithSets.collectAsState(initial = listOf())
     var workoutToDelete by remember { mutableStateOf<Workout?>(null) }
+    var showActiveWarning by remember { mutableStateOf(false) }
+    val activeId by viewModel.activeWorkoutId.collectAsState()
 
     LazyColumn() {
         items(workouts){ item ->
@@ -52,13 +58,45 @@ fun WorkoutScreen(
                     Text(item.workout.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Text("${item.sets.size} ${if (item.sets.size == 1) "set" else "sets"}", color = MaterialTheme.colorScheme.secondary)
                     Text(formatDate(item.workout.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = { workoutToDelete = item.workout }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete workout")
+                    Row {
+                        IconButton(onClick = {
+                            if (activeId != null) {
+                                showActiveWarning = true
+                            } else {
+                                viewModel.copyWorkout(item.workout.workoutId, item.workout.name)
+                                // jump to the Start tab, where the copied workout is now active
+                                navController.navigate(StartDestination) {
+                                    launchSingleTop = true
+                                    restoreState = true
+                                    popUpTo(route = WorkoutsDestination) { saveState = true }
+                                }
+                            }
+                        }) {
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = "Copy workout",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                        IconButton(onClick = { workoutToDelete = item.workout }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete workout")
+                        }
                     }
                 }
 
             }
         }
+    }
+
+    if (showActiveWarning) {
+        AlertDialog(
+            onDismissRequest = { showActiveWarning = false },
+            title = { Text("Workout in progress") },
+            text = { Text("Finish or discard your current workout on the Start tab before copying another one.") },
+            confirmButton = {
+                TextButton(onClick = { showActiveWarning = false }) { Text("OK") }
+            }
+        )
     }
 
     workoutToDelete?.let { workout ->

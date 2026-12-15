@@ -12,8 +12,6 @@ import com.example.workoutlog.Database.Workout
 import com.example.workoutlog.Database.WorkoutSet
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -42,33 +40,43 @@ class WorkoutViewModel(private val workoutRepository: WorkoutRepository) : ViewM
     }
 
     fun discardWorkout() = viewModelScope.launch {
-        val id = _activeWorkoutId.value ?: return@launch
-        _activeWorkoutId.value = null          // prvo ekran prelazi u "nema aktivnog treninga"
+        val id = activeWorkoutId.value ?: return@launch
+        workoutRepository.setActiveWorkout(null)   // prvo ekran prelazi u "nema aktivnog treninga"
         workoutRepository.deleteWorkoutById(id)
     }
 
     fun getSetsForWorkout(id: Long) = workoutRepository.getSetsForWorkout(id)
 
 
-    private val _activeWorkoutId = MutableStateFlow<Long?>(null)
-    val activeWorkoutId = _activeWorkoutId.asStateFlow()
+    val activeWorkoutId = workoutRepository.activeWorkoutId
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val activeSets: Flow<List<WorkoutSet>> = _activeWorkoutId.flatMapLatest { id ->
+    val activeSets: Flow<List<WorkoutSet>> = activeWorkoutId.flatMapLatest { id ->
         if (id == null) flowOf(emptyList()) else workoutRepository.getSetsForWorkout(id)
     }
 
     fun startWorkout(name: String) = viewModelScope.launch {
-        _activeWorkoutId.value = workoutRepository.insertWorkout(
+        val id = workoutRepository.insertWorkout(
             Workout(name = name, date = System.currentTimeMillis())
         )
+        workoutRepository.setActiveWorkout(id)
     }
 
-    fun finishWorkout() { _activeWorkoutId.value = null }
+    fun finishWorkout() { workoutRepository.setActiveWorkout(null) }
+
+    // Starts a new active workout that contains copies of all sets of an existing one
+    fun copyWorkout(sourceId: Long, name: String) = viewModelScope.launch {
+        val newId = workoutRepository.copyWorkout(sourceId, name, System.currentTimeMillis())
+        workoutRepository.setActiveWorkout(newId)
+    }
+
+    fun updateSet(set: WorkoutSet) = viewModelScope.launch {
+        workoutRepository.updateSet(set)
+    }
 
     fun deleteWorkout(workout: Workout) = viewModelScope.launch {
         workoutRepository.deleteWorkout(workout)
-        if (_activeWorkoutId.value == workout.workoutId) _activeWorkoutId.value = null
+        if (activeWorkoutId.value == workout.workoutId) workoutRepository.setActiveWorkout(null)
 
     }
 

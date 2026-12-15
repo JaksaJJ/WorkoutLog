@@ -1,5 +1,6 @@
 package com.example.workoutlog.ui.active
 
+import androidx.compose.ui.text.style.TextOverflow
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -140,11 +141,25 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
     val delta = if (todayMax != null && lastMax != null) todayMax - lastMax else null
 
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var setToEdit by remember { mutableStateOf<WorkoutSet?>(null) }
+
+    // name of the workout that is currently active, shown at the top of the screen
+    val allWorkouts by viewModel.allWorkoutsWithSets.collectAsState(initial = listOf())
+    val workoutName = allWorkouts.find { it.workout.workoutId == workoutId }?.workout?.name ?: ""
 
     val stopTimer = { context.stopService(Intent(context, RestTimerService::class.java)) }
 
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+
+        Text(
+            workoutName,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -316,7 +331,11 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
 
         Spacer(Modifier.height(16.dp))
 
-        SetsList(sets, exercises, modifier = Modifier.weight(1f))
+        SetsList(
+            sets, exercises,
+            modifier = Modifier.weight(1f),
+            onEditSet = { setToEdit = it }
+        )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -336,6 +355,17 @@ fun ActiveWorkoutContent(workoutId: Long, viewModel: WorkoutViewModel, onDiscard
                 },
                 modifier = Modifier.weight(1f)
             ) { Text("Finish") }
+        }
+
+        setToEdit?.let { current ->
+            EditSetDialog(
+                set = current,
+                onDismiss = { setToEdit = null },
+                onConfirm = { newReps, newWeight ->
+                    viewModel.updateSet(current.copy(reps = newReps, weight = newWeight))
+                    setToEdit = null
+                }
+            )
         }
 
         if (showDiscardDialog) {

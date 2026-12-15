@@ -3,8 +3,6 @@ package com.example.workoutlog.ui.navigation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,7 +19,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.workoutlog.AddWorkoutDestination
 import com.example.workoutlog.AllDestinations
 import com.example.workoutlog.ProfileDestination
 import com.example.workoutlog.StartDestination
@@ -30,7 +27,6 @@ import com.example.workoutlog.WorkoutViewModel
 import com.example.workoutlog.WorkoutsDestination
 import com.example.workoutlog.ui.active.StartWorkoutScreen
 import com.example.workoutlog.ui.profile.ProfileScreen
-import com.example.workoutlog.ui.workouts.AddWorkout
 import com.example.workoutlog.ui.workouts.WorkoutDetailScreen
 import com.example.workoutlog.ui.workouts.WorkoutScreen
 
@@ -72,13 +68,6 @@ fun WorkoutLogApp(){
                 }
             }
         },
-        floatingActionButton = {
-            if(currentBackStackEntry?.destination?.hasRoute(WorkoutsDestination::class) == true){
-                FloatingActionButton(onClick = { navController.navigate(AddWorkoutDestination) }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add workout")
-                }
-            }
-        }
     ) { innerPadding ->
         WorkoutLogNavHost(navController, Modifier.padding(innerPadding))
     }
@@ -111,9 +100,6 @@ fun WorkoutLogNavHost(
         }
         composable<ProfileDestination>{
             ProfileScreen()
-        }
-        composable<AddWorkoutDestination>{
-            AddWorkout(onSaved = { navController.popBackStack() })
         }
         composable<WorkoutDetailDestination> { backStackEntry ->
             val args = backStackEntry.toRoute<WorkoutDetailDestination>()

@@ -6,7 +6,6 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NotStarted
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlusOne
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,13 +34,6 @@ object StartDestination : AppDestination{
 object ProfileDestination : AppDestination {
     override val icon: ImageVector get() = Icons.Default.Person
     override val name: String get() = "Profile"
-}
-
-@Serializable
-object AddWorkoutDestination : AppDestination{
-    override val icon: ImageVector get() = Icons.Default.PlusOne
-    override val name: String get() = "Add workout"
-
 }
 
 @Serializable

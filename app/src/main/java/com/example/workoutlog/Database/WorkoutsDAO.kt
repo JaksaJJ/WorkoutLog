@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
@@ -15,8 +16,18 @@ interface WorkoutDAO {
     @Query("SELECT * FROM workout ORDER BY date DESC")
     fun getAllWorkouts(): Flow<List<Workout>>
 
-    @Query("SELECT * FROM workout_sets WHERE workoutId = :id")
+    @Query("SELECT * FROM workout_sets WHERE workoutId = :id ORDER BY id")
     fun getAllSetsForWorkout(id : Long): Flow<List<WorkoutSet>>
+
+    // One-shot read (not a Flow), used when copying a workout
+    @Query("SELECT * FROM workout_sets WHERE workoutId = :id ORDER BY id")
+    suspend fun getSetsOnce(id: Long): List<WorkoutSet>
+
+    @Insert
+    suspend fun insertSets(sets: List<WorkoutSet>)
+
+    @Update
+    suspend fun updateSet(set: WorkoutSet)
 
     @Insert
     suspend fun insertWorkout(workout: Workout): Long   // vraća novi id

@@ -1,5 +1,7 @@
 package com.example.workoutlog.ui.workouts
 
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +104,12 @@ fun WorkoutDetailScreen(
 
 
 @Composable
-fun SetsList(sets: List<WorkoutSet>, exercises: List<Exercise>, modifier: Modifier = Modifier) {
+fun SetsList(
+    sets: List<WorkoutSet>,
+    exercises: List<Exercise>,
+    modifier: Modifier = Modifier,
+    onEditSet: ((WorkoutSet) -> Unit)? = null
+) {
     val grouped = sets.groupBy { it.exerciseId }
 
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,10 +123,27 @@ fun SetsList(sets: List<WorkoutSet>, exercises: List<Exercise>, modifier: Modifi
                     exerciseSets.forEachIndexed { index, set ->
                         Row(
                             Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Set ${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Set ${index + 1}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
                             Text("${set.reps} × ${set.weight} kg", color = MaterialTheme.colorScheme.secondary)
+                            if (onEditSet != null) {
+                                IconButton(
+                                    onClick = { onEditSet(set) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = "Edit set",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }
